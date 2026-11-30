@@ -26,7 +26,7 @@ jobs:
       shell: pwsh
 
     - name: Run tests
-      run: dotnet test DoubleClickFix.Tests/DoubleClickFix.Tests.csproj --no-restore --configuration Release
+      run: dotnet test --project DoubleClickFix.Tests/DoubleClickFix.Tests.csproj --no-restore --configuration Release
       shell: pwsh
 
     - name: Package binaries

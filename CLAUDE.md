@@ -16,10 +16,10 @@ msbuild DoubleClickFix/DoubleClickFix.csproj /p:Configuration=Release /p:Platfor
 dotnet build DoubleClickFix/DoubleClickFix.csproj --configuration Release
 
 # Run tests
-dotnet test DoubleClickFix.Tests/DoubleClickFix.Tests.csproj
+dotnet test --project DoubleClickFix.Tests/DoubleClickFix.Tests.csproj
 
 # Run a single test
-dotnet test DoubleClickFix.Tests/DoubleClickFix.Tests.csproj --filter "FullyQualifiedName~TestLeftClickIgnored"
+dotnet test --project DoubleClickFix.Tests/DoubleClickFix.Tests.csproj --filter-method "*TestLeftClickIgnored*"
 ```
 
 **Important:** Always keep C# file encodings as UTF-8 with BOM (code page 65001) when editing.

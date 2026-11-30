@@ -80,8 +80,7 @@ internal class NativeMethods : INativeMethods {
 	private static extern bool RegisterRawInputDevices(RAWINPUTDEVICE[] pRawInputDevice, uint uiNumDevices, uint cbSize);
 
 	public void RegisterForRawInput(nint hwnd) {
-		RAWINPUTDEVICE[] devices = new RAWINPUTDEVICE[]
-		{
+		RAWINPUTDEVICE[] devices = [
 			new() {
 				UsagePage = HID_USAGE_PAGE_GENERIC,
 				Usage = HID_USAGE_GENERIC_MOUSE,
@@ -100,7 +99,7 @@ internal class NativeMethods : INativeMethods {
 				Flags = RIDEV_INPUTSINK,
 				Target = hwnd
 			}
-		};
+		];
 
 		if (!RegisterRawInputDevices(devices, (uint)devices.Length, (uint)Marshal.SizeOf<RAWINPUTDEVICE>())) {
 			throw new Win32Exception(Marshal.GetLastWin32Error());

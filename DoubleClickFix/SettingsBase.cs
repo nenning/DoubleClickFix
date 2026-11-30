@@ -8,7 +8,8 @@ internal abstract class SettingsBase : ISettings {
 
 	protected readonly ILogger logger;
 
-	protected HashSet<string> ignoredDevicePaths = [];
+	// device instance paths are case-insensitive on Windows
+	protected HashSet<string> ignoredDevicePaths = new(StringComparer.OrdinalIgnoreCase);
 	protected int minDelay = -1;
 
 	protected int leftThreshold = 50;

@@ -65,7 +65,7 @@ internal class MouseHook : IDisposable {
 	// Raw input handles are ephemeral (e.g. a Bluetooth mouse gets a new handle on every
 	// reconnect) while the device path is stable, so this lets us recognize "same physical
 	// device, new handle" and evict the stale handle's entries above instead of leaking them.
-	private readonly Dictionary<string, nint> knownHandleByPath = [];
+	private readonly Dictionary<string, nint> knownHandleByPath = new(StringComparer.OrdinalIgnoreCase);
 	public string? CurrentDevicePath { get; private set; }
 	public event Action? CurrentDeviceChanged;
 	public bool IsInstalled => hookHandle != nint.Zero;

@@ -143,6 +143,19 @@ public class SettingsBaseTests {
 	}
 
 	[Fact]
+	public void TestIgnoredDevicePathsAreCaseInsensitive() {
+		TestableSettings s = new(new TestLogger());
+
+		s.AddIgnoredDevice(@"\\?\HID#VID_046D&PID_C52B");
+		s.AddIgnoredDevice(@"\\?\hid#vid_046d&pid_c52b"); // same device, different casing
+		Assert.Single(s.IgnoredDevicePaths);
+		Assert.Contains(@"\\?\Hid#Vid_046d&Pid_C52b", s.IgnoredDevicePaths);
+
+		s.RemoveIgnoredDevice(@"\\?\HID#vid_046d&PID_c52b");
+		Assert.Empty(s.IgnoredDevicePaths);
+	}
+
+	[Fact]
 	public void TestMultipleIgnoredDevicesStoredIndependently() {
 		TestableSettings s = new(new TestLogger());
 		s.AddIgnoredDevice("/dev/mouse0");

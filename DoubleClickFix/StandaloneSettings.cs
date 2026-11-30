@@ -52,7 +52,7 @@ internal class StandaloneSettings(string[] args, ILogger logger) : SettingsBase(
 		WheelThreshold = LoadSetting(key, WheelThreshold);
 		MinDelay = LoadSetting(key, MinDelay);
 		if (key.GetValue("IgnoredDevicePaths") is string[] paths) {
-			ignoredDevicePaths = [.. paths.Where(p => !string.IsNullOrEmpty(p))];
+			ignoredDevicePaths = new(paths.Where(p => !string.IsNullOrEmpty(p)), StringComparer.OrdinalIgnoreCase);
 		}
 
 		DragStartTimeMilliseconds = LoadSetting(key, DragStartTimeMilliseconds);
