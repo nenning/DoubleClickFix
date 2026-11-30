@@ -11,26 +11,30 @@ internal class StoreSettings(string[] args, ILogger logger) : SettingsBase(args,
 	private void SaveSetting(int currentValue, [CallerArgumentExpression(nameof(currentValue))] string name = "") => settings.Values[name] = currentValue;
 
 	public override void Save() {
-		SaveSetting(LeftThreshold);
-		SaveSetting(RightThreshold);
-		SaveSetting(MiddleThreshold);
-		SaveSetting(X1Threshold);
-		SaveSetting(X2Threshold);
-		SaveSetting(WheelThreshold);
-		SaveSetting(MinDelay);
-		ApplicationDataCompositeValue composite = [];
-		int i = 0;
-		foreach (var path in ignoredDevicePaths) {
-			composite[$"p{i++}"] = path;
-		}
+		try {
+			SaveSetting(LeftThreshold);
+			SaveSetting(RightThreshold);
+			SaveSetting(MiddleThreshold);
+			SaveSetting(X1Threshold);
+			SaveSetting(X2Threshold);
+			SaveSetting(WheelThreshold);
+			SaveSetting(MinDelay);
+			ApplicationDataCompositeValue composite = [];
+			int i = 0;
+			foreach (var path in ignoredDevicePaths) {
+				composite[$"p{i++}"] = path;
+			}
 
-		settings.Values["IgnoredDevicePaths"] = composite;
-		SaveSetting(DragStartTimeMilliseconds);
-		SaveSetting(DragStopTimeMilliseconds);
-		SaveSetting(remoteDesktopDetection);
-		settings.Values["language"] = language;
-		settings.Values["colorMode"] = colorMode.ToString();
-		logger.Log(Resources.SettingsSaved);
+			settings.Values["IgnoredDevicePaths"] = composite;
+			SaveSetting(DragStartTimeMilliseconds);
+			SaveSetting(DragStopTimeMilliseconds);
+			SaveSetting(remoteDesktopDetection);
+			settings.Values["language"] = language;
+			settings.Values["colorMode"] = colorMode.ToString();
+			logger.Log(Resources.SettingsSaved);
+		} catch (Exception ex) {
+			logger.Log($"{Resources.Error}: " + ex.ToString());
+		}
 	}
 
 	public override bool Load() {

@@ -31,6 +31,7 @@ internal abstract class SettingsBase : ISettings {
 		UseHook = !Debugger.IsAttached && (args.Length == 0 || !args.Contains("-nohook"));
 		// Load all settings in one pass; returns false on first ever launch (no saved state).
 		bool existed = Load();
+		ClampLoadedValues();
 		IsFirstAppStart = !existed;
 		if (IsFirstAppStart) {
 			Save();
@@ -158,7 +159,7 @@ internal abstract class SettingsBase : ISettings {
 		set {
 			if (value != dragStartTimeMilliseconds) {
 				value = Math.Max(value, -1);
-				value = Math.Min(value, 2000);
+				value = Math.Min(value, MaxDragStartTimeMilliseconds);
 				dragStartTimeMilliseconds = value;
 				FireSettingsChanged();
 			}
@@ -170,7 +171,7 @@ internal abstract class SettingsBase : ISettings {
 		set {
 			if (value != dragStopTimeMilliseconds) {
 				value = Math.Max(value, -1);
-				value = Math.Min(value, 500);
+				value = Math.Min(value, MaxDragStopTimeMilliseconds);
 				dragStopTimeMilliseconds = value;
 				FireSettingsChanged();
 			}
@@ -201,6 +202,24 @@ internal abstract class SettingsBase : ISettings {
 			doubleClickTime = 600;
 		}
 		return doubleClickTime;
+	}
+
+	// Must match the threshold TrackBar range in the UI; out-of-range persisted values
+	// (e.g. hand-edited registry) would otherwise throw when assigned to the slider.
+	internal const int MinThreshold = -1;
+	internal const int MaxThreshold = 200;
+	internal const int MaxDragStartTimeMilliseconds = 2000;
+	internal const int MaxDragStopTimeMilliseconds = 500;
+
+	private void ClampLoadedValues() {
+		leftThreshold = Math.Clamp(leftThreshold, MinThreshold, MaxThreshold);
+		rightThreshold = Math.Clamp(rightThreshold, MinThreshold, MaxThreshold);
+		middleThreshold = Math.Clamp(middleThreshold, MinThreshold, MaxThreshold);
+		x1Threshold = Math.Clamp(x1Threshold, MinThreshold, MaxThreshold);
+		x2Threshold = Math.Clamp(x2Threshold, MinThreshold, MaxThreshold);
+		wheelThreshold = Math.Clamp(wheelThreshold, MinThreshold, MaxThreshold);
+		dragStartTimeMilliseconds = Math.Clamp(dragStartTimeMilliseconds, -1, MaxDragStartTimeMilliseconds);
+		dragStopTimeMilliseconds = Math.Clamp(dragStopTimeMilliseconds, -1, MaxDragStopTimeMilliseconds);
 	}
 
 	public void RegisterSettingsChangedListener(Action listener) => this.settingsChanged += listener;

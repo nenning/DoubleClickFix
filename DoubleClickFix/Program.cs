@@ -83,14 +83,25 @@ internal class Program {
 		});
 
 		// enforce single instance via mutex
-		using Mutex mutex = new(true, "{F8049D9C-AD6B-4158-92A3-E537355EF536}");
-		if (settings.UseHook && !mutex.WaitOne(TimeSpan.Zero, true)) {
-			// an instance is already running – bring its UI to the front
-			if (!NotifyRunningInstance()) {
-				// Fallback if the window can't be found for some reason
-				MessageBox.Show(Resources.AppAlreadyRunning, "Double-click Fix");
+		// Not initially owned: ownership is taken exactly once via WaitOne, so the single
+		// ReleaseMutex below fully releases it (required for the language/theme restart).
+		using Mutex mutex = new(false, "{F8049D9C-AD6B-4158-92A3-E537355EF536}");
+		bool ownsMutex = false;
+		if (settings.UseHook) {
+			try {
+				ownsMutex = mutex.WaitOne(TimeSpan.Zero, true);
+			} catch (AbandonedMutexException) {
+				// previous instance exited without releasing it — we now own it
+				ownsMutex = true;
 			}
-			return;
+			if (!ownsMutex) {
+				// an instance is already running – bring its UI to the front
+				if (!NotifyRunningInstance()) {
+					// Fallback if the window can't be found for some reason
+					MessageBox.Show(Resources.AppAlreadyRunning, "Double-click Fix");
+				}
+				return;
+			}
 		}
 
 		// Elevate process priority so the hook callback gets scheduled promptly
@@ -154,7 +165,7 @@ internal class Program {
 			Application.Run(appContext);
 		} finally {
 			// release the mutex if we acquired it
-			if (settings.UseHook) {
+			if (ownsMutex) {
 				try { mutex.ReleaseMutex(); } catch { }
 			}
 		}
