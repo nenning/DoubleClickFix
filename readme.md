@@ -8,6 +8,7 @@ A lightweight tool that fixes accidental double-clicks caused by a worn-out or f
 > Mentioned in [PCWorld](https://www.pcworld.com/article/2687259/what-to-do-if-your-mouse-is-double-clicking-when-you-dont-mean-it.html#:~:text=If%20the%20accidental%20double%2Dclicks%20persist%2C%20you%20can%20try%20using%20free%20software%20solutions%20such%20as%20Double%2DClick%20Fix%20(also%20available%20via%20the%20Microsoft%20Store)) and [PC-Welt (German)](https://www.pcwelt.de/article/2638630/so-vermeiden-sie-ungewollte-doppel-klicks-der-maus.html#:~:text=Sollte%20das%20Problem%20weiterhin%20bestehen%2C%20k%C3%B6nnen%20Sie%20auf%20kostenlose%20Softwarel%C3%B6sungen%20wie%20%E2%80%9EDoubleClickFix%E2%80%9C%20zur%C3%BCckgreifen.): *"you can try using free software solutions such as Double-Click Fix"*
 
 **New in release 1.6:**
+- ✅ **Signed Binaries** – (1.6.10, github release only) `DoubleClickFix.exe` and `.dll` are Authenticode-signed via [SignPath](https://signpath.io).
 - 🖼️ **Per-Monitor DPI Awareness** – (1.6.9.0) the settings UI now scales sharply and lays out correctly on high-DPI displays and when dragged between monitors with different scaling.
 - 🚫 **Per-device Ignore List** – move the cursor with a second mouse or touchpad and check "Ignore this device" to exclude it from filtering. Saved permanently.
 - 🖥️ **Remote Desktop Support** – enable the option in the UI to disable click filtering during RDP sessions.
@@ -30,6 +31,7 @@ A lightweight tool that fixes accidental double-clicks caused by a worn-out or f
 - [Troubleshooting & Error Reporting](#-troubleshooting--error-reporting)
 - [Contributions](#-contributions)
 - [License](#-license)
+- [Code Signing Policy](#-code-signing-policy)
 - [Compatibility with Anti-Cheat Software](#️-compatibility-with-anti-cheat-software-vac-eac-battleye-etc)
 - [Technical Notes](#️-technical-notes)
 - [Usage by Country](#-usage-by-country)
@@ -149,6 +151,15 @@ This project is distributed under the [MIT License](LICENSE.txt).
 
 ---
 
+## 🔏 Code Signing Policy
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- **Team**: [Christopher Nenning](https://github.com/nenning) is the sole author, reviewer, and approver for this project and its source code repository.
+- **Privacy**: See the [Privacy Policy](privacy_policy.md).
+- **Scope**: Only binaries built from this repository's source and distributed via the [GitHub Releases page](https://github.com/nenning/DoubleClickFix/releases) are signed under this policy.
+
+---
+
 ## 🎮 Compatibility with Anti-Cheat Software (VAC, EAC, BattlEye, etc.)
 
 DoubleClickFix uses a `WH_MOUSE_LL` low-level mouse hook — the same mechanism used by accessibility tools and hardware drivers. It does **not**:
@@ -187,6 +198,27 @@ Run `release.ps1` to auto-increment the version, build, commit, and tag:
 .\release.ps1 -Version 1.7.0.0
 ```
 The script automatically pushes the commit and tag to origin, triggering the GitHub Action that creates the release. Add the release notes on GitHub afterward.
+
+#### Code Signing (Standalone Release)
+The standalone ZIP's `DoubleClickFix.exe` and `DoubleClickFix.dll` are Authenticode-signed via [SignPath](https://signpath.io), free code signing for open-source projects.
+
+- The workflow uploads the unsigned build as a GitHub workflow artifact, then submits it to SignPath via `signpath/github-action-submit-signing-request@v2`. SignPath verifies the request actually originated from this repo's GitHub Actions workflow before signing.
+- The [SignPath GitHub App](https://github.com/apps/signpath) is installed on this repo (scoped to this repo only) to support SignPath's build policy verification alongside the origin check.
+- The signing policy is picked automatically: `release-signing` for `v*` tags, `test-signing` for manual (`workflow_dispatch`) runs. The `Create Release` step itself only runs on tags, so a manual run never publishes a test-signed build.
+- Required repository secrets/variables: `SIGNPATH_API_TOKEN` (secret), `SIGNPATH_ORGANIZATION_ID` (variable).
+- Which files get signed, and how they're addressed inside the uploaded ZIP, is defined by the `standalone-zip` artifact configuration in the SignPath project (slug `DoubleClickFix`). It only signs the app's own binaries — not the third-party/Microsoft-signed DLLs or the localized satellite resource assemblies:
+  ```xml
+  <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+    <zip-file>
+      <pe-file path="DoubleClickFix.exe">
+        <authenticode-sign/>
+      </pe-file>
+      <pe-file path="DoubleClickFix.dll">
+        <authenticode-sign/>
+      </pe-file>
+    </zip-file>
+  </artifact-configuration>
+  ```
 
 #### Microsoft Store
 - If needed, adjust the version in `Package.appxmanifest`.

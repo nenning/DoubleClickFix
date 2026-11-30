@@ -357,8 +357,8 @@ is a well-known behavioral signature some AV/EDR heuristics flag
 regardless of what the code does with the captured data, and this has
 affected other legitimate low-level-keyboard-hook tools (e.g.
 AutoHotkey-style utilities) before. Mitigations, in order of leverage:
-- **Planned**: Authenticode-signing standalone releases via SignPath
-  (work in progress on the `signpath` branch) — the single
+- **Already in place**: standalone releases are Authenticode-signed via
+  SignPath (see `readme.md`'s Code Signing Policy section) — the single
   highest-leverage mitigation for AV/SmartScreen reputation. Signing
   doesn't grant immunity from behavioral heuristics, but it establishes a
   verifiable publisher identity and builds reputation over time.
