@@ -138,13 +138,11 @@ internal class Program {
 			void OnFirstIdle(object? sender, EventArgs e) {
 				Application.Idle -= OnFirstIdle;
 
+				// First-start registration happens off the UI thread in InteractiveForm:
+				// this thread also pumps the mouse hook, so it must never block.
 				IStartupRegistry startupRegistry = isRunningFromStore
 					? new StoreStartupRegistry(logger)
 					: new StandaloneStartupRegistry(logger);
-
-				if (settings.IsFirstAppStart) {
-					startupRegistry.Register();
-				}
 
 				form = new(startupRegistry, settings, logger, mouseHook, GetVersion(isRunningFromStore), isRunningFromStore);
 
@@ -163,6 +161,11 @@ internal class Program {
 			}
 
 			Application.Run(appContext);
+
+			// let a still-running startup (un)registration finish before the process exits
+			try {
+				form?.PendingStartupOperation.Wait(TimeSpan.FromSeconds(5));
+			} catch { }
 		} finally {
 			// release the mutex if we acquired it
 			if (ownsMutex) {

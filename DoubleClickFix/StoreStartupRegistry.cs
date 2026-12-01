@@ -3,19 +3,15 @@
 namespace DoubleClickFix;
 
 internal class StoreStartupRegistry(ILogger Logger) : IStartupRegistry {
-	private bool isRegistered = false;
-
 	public bool IsRegistered() {
 		try {
 			var task = GetStartupTask();
 			if (task == null) {
 				Logger.Log("Startup task not found.");
 			}
-			isRegistered = task?.State == StartupTaskState.Enabled;
-			return isRegistered;
+			return task?.State == StartupTaskState.Enabled;
 		} catch (Exception ex) {
 			Logger.Log($"Error: {ex}");
-			isRegistered = false;
 			return false;
 		}
 	}
@@ -25,18 +21,15 @@ internal class StoreStartupRegistry(ILogger Logger) : IStartupRegistry {
 		return tasks.Count > 0 ? tasks[0] : null;
 	}
 
+	// Register/Unregister always query the actual StartupTask state instead of a cached flag.
 	public bool Register() {
-		if (isRegistered) {
-			return true;
-		}
 		try {
 			var task = GetStartupTask();
-			var enabled = task?.State == StartupTaskState.Enabled;
 			if (task == null) {
 				Logger.Log("Startup task not found.");
 				return false;
 			}
-			if (!enabled) {
+			if (task.State != StartupTaskState.Enabled) {
 				var result = task.RequestEnableAsync().GetAwaiter().GetResult();
 				if (result != StartupTaskState.Enabled) {
 					Logger.Log("Startup task not enabled.");
@@ -47,28 +40,22 @@ internal class StoreStartupRegistry(ILogger Logger) : IStartupRegistry {
 			Logger.Log($"Error: {ex}");
 			return false;
 		}
-		isRegistered = true;
 		return true;
 	}
 	public bool Unregister() {
-		if (!isRegistered) {
-			return true;
-		}
 		try {
 			var task = GetStartupTask();
-			var enabled = task?.State == StartupTaskState.Enabled;
 			if (task == null) {
 				Logger.Log("Startup task not found.");
 				return false;
 			}
-			if (enabled) {
+			if (task.State == StartupTaskState.Enabled) {
 				task.Disable();
 			}
 		} catch (Exception ex) {
 			Logger.Log($"Error: {ex}");
 			return false;
 		}
-		isRegistered = false;
 		return true;
 	}
 }

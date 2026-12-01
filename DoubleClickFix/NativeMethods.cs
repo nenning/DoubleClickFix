@@ -143,8 +143,8 @@ internal class NativeMethods : INativeMethods {
 	public bool TryProcessRawInput(nint hRawInput, out nint device, out DeviceType deviceType) {
 		uint dwSize = 0;
 		_ = GetRawInputData(hRawInput, RID_INPUT, nint.Zero, ref dwSize, (uint)Marshal.SizeOf<RAWINPUTHEADER>());
-		// refuse to allocate absurdly large buffers
-		if (dwSize == 0 || dwSize > int.MaxValue) {
+		// refuse to allocate absurdly large buffers, and anything too small to hold a header
+		if (dwSize < Marshal.SizeOf<RAWINPUTHEADER>() || dwSize > int.MaxValue) {
 			device = 0;
 			deviceType = DeviceType.Mouse;
 			return false;
@@ -157,14 +157,17 @@ internal class NativeMethods : INativeMethods {
 				return false;
 			}
 
-			var raw = Marshal.PtrToStructure<RAWINPUT>(buffer);
-			if (raw.Header.Type == RIM_TYPEMOUSE) {
-				device = raw.Header.Device;
+			// Read only the header first: HID packets can be smaller than RAWINPUT (header + RAWMOUSE),
+			// so marshalling the full struct unconditionally would read past the end of the buffer.
+			var header = Marshal.PtrToStructure<RAWINPUTHEADER>(buffer);
+			if (header.Type == RIM_TYPEMOUSE && dwSize >= Marshal.SizeOf<RAWINPUT>()) {
+				var raw = Marshal.PtrToStructure<RAWINPUT>(buffer);
+				device = header.Device;
 				deviceType = (raw.Mouse.Flags & MOUSE_MOVE_ABSOLUTE) != 0 ? DeviceType.TouchScreen : DeviceType.Mouse;
 				return true;
 			}
-			if (raw.Header.Type == RIM_TYPEHID) {
-				device = raw.Header.Device;
+			if (header.Type == RIM_TYPEHID) {
+				device = header.Device;
 				deviceType = DeviceType.TouchPad;
 				return true;
 			}
@@ -204,15 +207,18 @@ internal class NativeMethods : INativeMethods {
 		public nint wParam;
 	}
 
-	[StructLayout(LayoutKind.Sequential)]
+	// Native layout: USHORT usFlags; (2 bytes padding) union { ULONG ulButtons;
+	// struct { USHORT usButtonFlags; USHORT usButtonData; } }; ULONG ulRawButtons; ...
+	[StructLayout(LayoutKind.Explicit, Size = 24)]
 	private struct RAWMOUSE {
-		public ushort Flags;
-		public ushort ButtonFlags;
-		public ushort ButtonData;
-		public uint RawButtons;
-		public int LastX;
-		public int LastY;
-		public uint ExtraInformation;
+		[FieldOffset(0)] public ushort Flags;
+		[FieldOffset(4)] public uint Buttons;
+		[FieldOffset(4)] public ushort ButtonFlags;
+		[FieldOffset(6)] public ushort ButtonData;
+		[FieldOffset(8)] public uint RawButtons;
+		[FieldOffset(12)] public int LastX;
+		[FieldOffset(16)] public int LastY;
+		[FieldOffset(20)] public uint ExtraInformation;
 	}
 
 	[StructLayout(LayoutKind.Sequential)]

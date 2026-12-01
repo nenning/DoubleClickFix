@@ -24,8 +24,12 @@ internal partial class InteractiveForm : Form {
 	private bool blockShowWhileHidden;
 	private Icon? currentFormIcon;
 	private Icon? currentTrayIcon;
+	private bool isNotifyIconDisposed;
 	private readonly bool isStore;
 	internal string? RestartArgs { get; private set; }
+	// Startup registration runs on a background thread; Program waits for it after the
+	// message loop ends so exiting/restarting early can't kill it halfway through.
+	internal Task PendingStartupOperation { get; private set; } = Task.CompletedTask;
 	private string[] sortedLanguageCodes = [];
 
 	private static readonly (string Code, string NativeName, string Flag)[] allLanguages = [
@@ -106,6 +110,8 @@ internal partial class InteractiveForm : Form {
 
 		this.FormClosing += OnFormClosing;
 		this.runAtStartupCheckBox.Checked = false;
+		// disabled until the initial state is loaded so register/unregister calls never overlap
+		this.runAtStartupCheckBox.Enabled = false;
 		this.runAtStartupCheckBox.CheckedChanged += OnRunAtStartupCheckBoxChanged;
 		_ = LoadStartupRegistryStateAsync();
 		this.useMinDelayCheckBox.Checked = settings.MinDelay >= 0;
@@ -223,12 +229,28 @@ internal partial class InteractiveForm : Form {
 		Icon = currentFormIcon;
 		oldFormIcon?.Dispose();
 
+		// a DPI change can still arrive after the tray icon was removed during shutdown/restart;
+		// touching it then would re-add a ghost icon to the tray
+		if (isNotifyIconDisposed) {
+			return;
+		}
+
 		var oldTrayIcon = currentTrayIcon;
 		currentTrayIcon = CloneAppIcon();
 		notifyIcon.Icon = currentTrayIcon;
 		notifyIcon.Visible = false;
 		notifyIcon.Visible = true;
 		oldTrayIcon?.Dispose();
+	}
+
+	private void DisposeNotifyIcon() {
+		if (isNotifyIconDisposed) {
+			return;
+		}
+
+		isNotifyIconDisposed = true;
+		notifyIcon.Visible = false;
+		notifyIcon.Dispose();
 	}
 
 	private static Icon CloneAppIcon() {
@@ -329,12 +351,25 @@ internal partial class InteractiveForm : Form {
 		}
 	}
 
+	// Startup registry calls can block (the Store variant waits synchronously on WinRT async
+	// operations), so they run on the thread pool: the UI thread also services the mouse hook,
+	// and stalling it lags the cursor and can make Windows silently remove the hook.
 	private async Task LoadStartupRegistryStateAsync() {
-		bool registered = await Task.Run(() => startup.IsRegistered());
+		bool registerOnFirstStart = settings.IsFirstAppStart;
+		var task = Task.Run(() => {
+			if (registerOnFirstStart) {
+				startup.Register();
+			}
+			// re-read the actual state rather than trusting Register()'s result
+			return startup.IsRegistered();
+		});
+		PendingStartupOperation = task;
+		bool registered = await task;
 		if (!IsDisposed) {
 			runAtStartupCheckBox.CheckedChanged -= OnRunAtStartupCheckBoxChanged;
 			runAtStartupCheckBox.Checked = registered;
 			runAtStartupCheckBox.CheckedChanged += OnRunAtStartupCheckBoxChanged;
+			runAtStartupCheckBox.Enabled = true;
 		}
 	}
 
@@ -347,8 +382,7 @@ internal partial class InteractiveForm : Form {
 	private void OnFormClosing(object? sender, FormClosingEventArgs e) {
 		if (e.CloseReason == CloseReason.UserClosing) {
 			if (!mouseHook.IsInstalled) {
-				notifyIcon.Visible = false;
-				notifyIcon.Dispose();
+				DisposeNotifyIcon();
 				return;
 			}
 			e.Cancel = true;
@@ -380,9 +414,25 @@ internal partial class InteractiveForm : Form {
 		OnSelectedMouseButtonChanged(this, EventArgs.Empty);
 	}
 
-	private void OnRunAtStartupCheckBoxChanged(object? sender, EventArgs e) {
-		bool success = runAtStartupCheckBox.Checked ? startup.Register() : startup.Unregister();
-		Log(success ? Resources.SettingsSaved : Resources.WritingRegistryFailed);
+	private async void OnRunAtStartupCheckBoxChanged(object? sender, EventArgs e) {
+		bool register = runAtStartupCheckBox.Checked;
+		runAtStartupCheckBox.Enabled = false;
+		try {
+			var task = Task.Run(() => register ? startup.Register() : startup.Unregister());
+			PendingStartupOperation = task;
+			bool success = await task;
+			Log(success ? Resources.SettingsSaved : Resources.WritingRegistryFailed);
+			if (!success && !IsDisposed) {
+				// revert so the checkbox doesn't claim a state that wasn't applied
+				runAtStartupCheckBox.CheckedChanged -= OnRunAtStartupCheckBoxChanged;
+				runAtStartupCheckBox.Checked = !register;
+				runAtStartupCheckBox.CheckedChanged += OnRunAtStartupCheckBoxChanged;
+			}
+		} finally {
+			if (!IsDisposed) {
+				runAtStartupCheckBox.Enabled = true;
+			}
+		}
 	}
 
 	private void OnLogTextBoxChanged(object? sender, EventArgs e) {
@@ -401,9 +451,8 @@ internal partial class InteractiveForm : Form {
 	}
 
 	private void OnExitMenuClick(object? sender, EventArgs e) {
-		notifyIcon.Visible = false;
 		// make sure the icon is removed from the system tray
-		notifyIcon.Dispose();
+		DisposeNotifyIcon();
 		Application.Exit();
 	}
 
@@ -628,8 +677,7 @@ internal partial class InteractiveForm : Form {
 		settings.Language = selectedCode;
 		settings.Save();
 		RestartArgs = $"-interactive -bounds {Left},{Top},{Width},{Height}";
-		notifyIcon.Visible = false;
-		notifyIcon.Dispose();
+		DisposeNotifyIcon();
 		Application.Exit();
 	}
 
@@ -648,8 +696,7 @@ internal partial class InteractiveForm : Form {
 		settings.ColorMode = selected;
 		settings.Save();
 		RestartArgs = $"-interactive -bounds {Left},{Top},{Width},{Height}";
-		notifyIcon.Visible = false;
-		notifyIcon.Dispose();
+		DisposeNotifyIcon();
 		Application.Exit();
 	}
 
